@@ -1,9 +1,0 @@
-br/edu/ifce/sd/blockchain/model/Operacao.class
-br/edu/ifce/sd/blockchain/config/NodeProperties.class
-br/edu/ifce/sd/blockchain/service/HashService.class
-br/edu/ifce/sd/blockchain/model/BlockData.class
-br/edu/ifce/sd/blockchain/config/NodeRole.class
-br/edu/ifce/sd/blockchain/model/GenesisBlock.class
-br/edu/ifce/sd/blockchain/BlockchainNodeApplication.class
-br/edu/ifce/sd/blockchain/service/HashService$1.class
-br/edu/ifce/sd/blockchain/model/Block.class
