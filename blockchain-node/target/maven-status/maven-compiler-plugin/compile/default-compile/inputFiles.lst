@@ -1,0 +1,8 @@
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/BlockchainNodeApplication.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/config/NodeProperties.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/config/NodeRole.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/model/Block.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/model/BlockData.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/model/GenesisBlock.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/model/Operacao.java
+/home/julia/Documentos/sistemas-distribuidos/blockchain-node/src/main/java/br/edu/ifce/sd/blockchain/service/HashService.java
