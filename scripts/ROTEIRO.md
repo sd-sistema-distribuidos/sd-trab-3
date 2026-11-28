@@ -49,10 +49,12 @@ Adulterar o coordenador é o cenário mais estável para a apresentação. A vio
 Para fazer manualmente:
 
 ```bash
-docker compose cp blockchain1:/data/chain.json chain.json   # copia do volume
+docker compose exec -T blockchain1 cat /data/chain.json | cat > chain.json  # copia do volume
 # editar um campo de "data" de algum bloco, sem mexer em "hash"
-docker compose cp chain.json blockchain1:/data/chain.json   # devolve ao volume
+cat chain.json | docker compose exec -T blockchain1 sh -c 'cat > /data/chain.json'  # devolve ao volume
 ```
+
+Use `exec` com pipes (`|`), e não `docker compose cp` nem `>`/`<` direto no comando `docker`. O Docker instalado via snap roda confinado: não enxerga o `/tmp` do host e, quando a saída é redirecionada direto para um arquivo, ela vai para `/dev/null` sem nenhum aviso.
 
 ## Variáveis de ambiente
 

@@ -19,10 +19,24 @@ BLOCO=${BLOCO:-1}
 TMP=$(mktemp -d)
 RESTAURAR=0
 
+# Lê/grava o chain.json pelo próprio contêiner (docker compose exec), sempre
+# através de pipes. O Docker instalado via snap roda confinado pelo AppArmor:
+# não enxerga o /tmp do host (docker compose cp falha) e, se a saída ou a entrada
+# for redirecionada direto para um arquivo, recebe /dev/null em silêncio.
+le_cadeia() { # le_cadeia ARQUIVO_LOCAL
+    printf '  %s$ docker compose exec -T %s cat /data/chain.json | cat > %s%s\n' "$DIM" "$ALVO" "$(basename "$1")" "$FIM"
+    docker compose exec -T "$ALVO" cat /data/chain.json | cat > "$1"
+    [[ "${PIPESTATUS[0]}" == 0 && -s "$1" ]]
+}
+grava_cadeia() { # grava_cadeia ARQUIVO_LOCAL
+    printf '  %s$ cat %s | docker compose exec -T %s sh -c "cat > /data/chain.json"%s\n' "$DIM" "$(basename "$1")" "$ALVO" "$FIM"
+    cat "$1" | docker compose exec -T "$ALVO" sh -c 'cat > /data/chain.json.tmp && mv /data/chain.json.tmp /data/chain.json'
+}
+
 restaura() {
     if [[ "$RESTAURAR" == 1 ]]; then
         passo "Restaurando o chain.json original de $ALVO"
-        executa docker compose cp "$TMP/original.json" "$ALVO:/data/chain.json"
+        grava_cadeia "$TMP/original.json" && ok "chain.json original restaurado" || erro "falha ao restaurar o chain.json"
         RESTAURAR=0
     fi
 }
@@ -37,8 +51,9 @@ if (( $(altura_coordenador) < BLOCO )); then
     aguarda "nós sincronizados" nos_sincronizados
 fi
 
-passo "Copiando o chain.json do volume de $ALVO"
-executa docker compose cp "$ALVO:/data/chain.json" "$TMP/original.json" || exit 1
+passo "Lendo o chain.json do volume de $ALVO"
+le_cadeia "$TMP/original.json" || { erro "não foi possível ler o chain.json de $ALVO"; exit 1; }
+info "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$TMP/original.json") blocos lidos"
 pausa
 
 passo "Alterando o proprietário do bloco #$BLOCO SEM recalcular o hash"
@@ -53,7 +68,7 @@ json.dump(cadeia, open(destino, "w"), indent=2, ensure_ascii=False)
 print(f"  bloco #{idx}: proprietario \"{antes}\" → \"Fraudador\"")
 print(f"  hash gravado no bloco (inalterado): {bloco['hash']}")
 PY
-executa docker compose cp "$TMP/adulterado.json" "$ALVO:/data/chain.json" || exit 1
+grava_cadeia "$TMP/adulterado.json" || { erro "não foi possível gravar o chain.json em $ALVO"; exit 1; }
 [[ "$ALVO" == blockchain1 ]] && RESTAURAR=1
 pausa
 
