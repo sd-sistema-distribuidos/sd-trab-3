@@ -1,0 +1,18 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: web-app
+
+app:
+  server-name: ${SERVER_NAME:WEB-01}
+  coordinator-url: ${COORDINATOR_URL:http://localhost:8081}
+  blockchain-nodes: ${BLOCKCHAIN_NODES:http://localhost:8081}
+  http-timeout-ms: ${HTTP_TIMEOUT_MS:2000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
