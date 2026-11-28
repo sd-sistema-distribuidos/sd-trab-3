@@ -167,6 +167,34 @@ class BlockchainClientTest {
                 .extracting(e -> ((BlockchainRequestException) e).getStatus()).isEqualTo(409);
     }
 
+    // ---------------------------------------------------------------- consultas por nó
+
+    @Test
+    void statusDeUmNoEspecifico() {
+        replica2.statusResponse = new FakeNode.Response(200,
+                "{\"nodeId\":\"blockchain2\",\"role\":\"REPLICA\",\"height\":3,\"lastHash\":\"h3\",\"valid\":true}", 0);
+
+        assertThat(client().getStatus(replica2.url()))
+                .contains(new NodeStatus("blockchain2", "REPLICA", 3L, "h3", true));
+        assertThat(coordinator.requests).isEmpty();
+    }
+
+    @Test
+    void validacaoDeUmNoEspecifico() {
+        coordinator.validateResponse = new FakeNode.Response(200,
+                "{\"valid\":false,\"invalidBlockIndex\":2,\"reason\":\"hash não confere\"}", 0);
+
+        assertThat(client().validate(coordinator.url()))
+                .contains(new ValidationResult(false, 2L, "hash não confere"));
+        assertThat(coordinator.requests).containsExactly("GET /api/chain/validate");
+    }
+
+    @Test
+    void noForaDoArOuComErroFicaVazio() throws IOException {
+        assertThat(client().getStatus(closedPortUrl())).isEmpty();
+        assertThat(client().validate(replica3.url())).isEmpty(); // responde 500
+    }
+
     private static String closedPortUrl() throws IOException {
         try (ServerSocket s = new ServerSocket(0)) {
             return "http://localhost:" + s.getLocalPort();

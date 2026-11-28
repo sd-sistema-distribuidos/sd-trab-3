@@ -20,6 +20,8 @@ class FakeNode implements AutoCloseable {
     volatile String lastBody;
     volatile Response chainResponse = new Response(200, "[]", 0);
     volatile Response blocksResponse = new Response(500, "{}", 0);
+    volatile Response statusResponse = new Response(500, "{}", 0);
+    volatile Response validateResponse = new Response(500, "{}", 0);
 
     FakeNode() {
         try {
@@ -29,6 +31,8 @@ class FakeNode implements AutoCloseable {
         }
         server.createContext("/api/chain", ex -> respond(ex, chainResponse));
         server.createContext("/api/blocks", ex -> respond(ex, blocksResponse));
+        server.createContext("/api/status", ex -> respond(ex, statusResponse));
+        server.createContext("/api/chain/validate", ex -> respond(ex, validateResponse));
         server.start();
     }
 

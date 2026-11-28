@@ -1,7 +1,6 @@
 package br.edu.ifce.sd.web.imovel;
 
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,8 +27,8 @@ public class ImovelController {
     }
 
     @GetMapping
-    public List<Imovel> listar() {
-        return service.listar();
+    public ImoveisView listar() {
+        return new ImoveisView(service.listar());
     }
 
     @PostMapping("/{id}/transferencias")

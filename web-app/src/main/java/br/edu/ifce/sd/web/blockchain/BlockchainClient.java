@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +86,25 @@ public class BlockchainClient {
             }
         }
         throw new BlockchainUnavailableException("Nenhum nó da blockchain disponível: " + failures);
+    }
+
+    /** Status de um nó específico; vazio se o nó não respondeu. */
+    public Optional<NodeStatus> getStatus(String node) {
+        return probe(node, "/api/status", NodeStatus.class);
+    }
+
+    /** Validação da cadeia feita por um nó específico; vazio se o nó não respondeu. */
+    public Optional<ValidationResult> validate(String node) {
+        return probe(node, "/api/chain/validate", ValidationResult.class);
+    }
+
+    private <T> Optional<T> probe(String node, String path, Class<T> type) {
+        try {
+            return Optional.ofNullable(restClient.get().uri(node + path).retrieve().body(type));
+        } catch (RestClientException e) {
+            log.warn("Nó {} indisponível ({}): {}", node, path, e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /** Envia um novo bloco ao coordenador. */

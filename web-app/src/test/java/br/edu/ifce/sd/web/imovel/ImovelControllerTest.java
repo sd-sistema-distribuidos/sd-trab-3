@@ -120,10 +120,10 @@ class ImovelControllerTest {
 
         mvc.perform(get("/api/imoveis"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].id").value("IMV-1"))
-                .andExpect(jsonPath("$[0].proprietario").value("Pedro"))
-                .andExpect(jsonPath("$[1].proprietario").value("João"));
+                .andExpect(jsonPath("$.imoveis.length()").value(2))
+                .andExpect(jsonPath("$.imoveis[0].id").value("IMV-1"))
+                .andExpect(jsonPath("$.imoveis[0].proprietario").value("Pedro"))
+                .andExpect(jsonPath("$.imoveis[1].proprietario").value("João"));
     }
 
     @Test
