@@ -15,6 +15,12 @@ erro() { printf '  \e[31m✘\e[0m %s\n' "$1"; FALHAS=$((FALHAS + 1)); }
 passo(){ printf '\n\e[1m== %s\e[0m\n' "$1"; }
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
+if ! docker info >/dev/null 2>&1; then
+    printf '\e[31mSem acesso ao Docker:\e[0m %s\n' "$(docker info 2>&1 | tail -1)"
+    echo "Rode com sudo (sudo $0) ou adicione seu usuário ao grupo docker."
+    exit 2
+fi
+
 if [[ "${1:-}" != "--manter" ]]; then
     passo "Derrubando o cluster e apagando os volumes"
     docker compose down -v --remove-orphans
@@ -54,8 +60,11 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/api/imoveis -H 'Conte
 
 alturas() { curl -s $URL/api/nos | json "' '.join(str(n['altura']) for n in d['nos'])" 2>/dev/null; }
 antes=$(alturas)
-docker compose down >/dev/null 2>&1
-docker compose up -d --wait --wait-timeout 180 >/dev/null 2>&1
+if docker compose down >/dev/null 2>&1 && docker compose up -d --wait --wait-timeout 180 >/dev/null 2>&1; then
+    ok "cluster derrubado e recriado (down + up)"
+else
+    erro "falha no down/up; a verificação de persistência não vale"
+fi
 sleep 3
 depois=$(alturas)
 [[ -n "$antes" && "$antes" == "$depois" ]] && ok "alturas dos nós preservadas: $depois" || erro "alturas antes [$antes] depois [$depois]"
