@@ -4,8 +4,141 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Registro de Imóveis - Blockchain</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <h1>Registro de Imóveis</h1>
+<header class="topbar">
+    <div class="brand">
+        <h1>Registro de Imóveis</h1>
+        <span class="subtitle">Cluster de alta disponibilidade com blockchain</span>
+    </div>
+    <div class="server-banner" id="server-banner" aria-live="polite">
+        Nenhuma requisição feita ainda
+    </div>
+</header>
+
+<nav class="tabs" role="tablist">
+    <button role="tab" data-tab="cadastro" class="active">Cadastro</button>
+    <button role="tab" data-tab="listagem">Imóveis</button>
+    <button role="tab" data-tab="transferencia">Transferência</button>
+    <button role="tab" data-tab="historico">Histórico</button>
+    <button role="tab" data-tab="blockchain">Blockchain</button>
+    <button role="tab" data-tab="integridade">Integridade</button>
+    <button role="tab" data-tab="nos">Nós</button>
+</nav>
+
+<main>
+    <!-- RF01 -->
+    <section id="tab-cadastro" class="panel active">
+        <h2>Cadastro de imóvel</h2>
+        <p class="hint">Cada cadastro gera um bloco <code>CADASTRO</code>. A data e a hora do registro são definidas pelo nó coordenador.</p>
+        <form id="form-cadastro" class="form" autocomplete="off">
+            <label>Identificador único
+                <input name="id" required placeholder="IMV-001">
+            </label>
+            <label>Endereço
+                <input name="endereco" required placeholder="Rua das Flores, 100 - Fortaleza/CE">
+            </label>
+            <label>Proprietário
+                <input name="proprietario" required placeholder="Maria da Silva">
+            </label>
+            <button type="submit" class="primary">Cadastrar</button>
+        </form>
+        <div class="msg" id="msg-cadastro"></div>
+    </section>
+
+    <!-- RF02 -->
+    <section id="tab-listagem" class="panel">
+        <div class="panel-head">
+            <h2>Imóveis cadastrados</h2>
+            <button id="btn-listar">Atualizar</button>
+        </div>
+        <div class="msg" id="msg-listagem"></div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>ID</th><th>Endereço</th><th>Proprietário atual</th><th>Cadastrado em</th><th>Última alteração</th><th></th></tr>
+                </thead>
+                <tbody id="lista-imoveis"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- RF03 -->
+    <section id="tab-transferencia" class="panel">
+        <h2>Transferência de propriedade</h2>
+        <p class="hint">A transferência gera um novo bloco <code>TRANSFERENCIA</code>. Os registros anteriores são mantidos.</p>
+        <form id="form-transferencia" class="form" autocomplete="off">
+            <label>ID do imóvel
+                <input name="id" required list="ids-imoveis" placeholder="IMV-001">
+            </label>
+            <label>Novo proprietário
+                <input name="novoProprietario" required placeholder="João Pereira">
+            </label>
+            <button type="submit" class="primary">Transferir</button>
+        </form>
+        <datalist id="ids-imoveis"></datalist>
+        <div class="msg" id="msg-transferencia"></div>
+    </section>
+
+    <!-- RF04 -->
+    <section id="tab-historico" class="panel">
+        <h2>Histórico de propriedade</h2>
+        <form id="form-historico" class="form inline" autocomplete="off">
+            <label>ID do imóvel
+                <input name="id" required list="ids-imoveis" placeholder="IMV-001">
+            </label>
+            <button type="submit" class="primary">Consultar</button>
+        </form>
+        <div class="msg" id="msg-historico"></div>
+        <div id="historico"></div>
+    </section>
+
+    <!-- RF05 -->
+    <section id="tab-blockchain" class="panel">
+        <div class="panel-head">
+            <h2>Blockchain</h2>
+            <button id="btn-blockchain">Atualizar</button>
+        </div>
+        <div class="msg" id="msg-blockchain"></div>
+        <div id="blockchain-meta" class="meta"></div>
+        <div id="blocos" class="chain"></div>
+    </section>
+
+    <!-- RF06 -->
+    <section id="tab-integridade" class="panel">
+        <div class="panel-head">
+            <h2>Verificação de integridade</h2>
+            <button id="btn-integridade" class="primary">Verificar</button>
+        </div>
+        <p class="hint">Cada nó disponível recalcula os hashes da sua cópia da cadeia e confere o encadeamento entre os blocos.</p>
+        <div class="msg" id="msg-integridade"></div>
+        <div id="integridade"></div>
+    </section>
+
+    <!-- RF08 -->
+    <section id="tab-nos" class="panel">
+        <div class="panel-head">
+            <h2>Monitoramento dos nós</h2>
+            <div class="actions">
+                <label class="toggle"><input type="checkbox" id="auto-nos"> Atualizar a cada 3 s</label>
+                <button id="btn-nos">Atualizar</button>
+            </div>
+        </div>
+        <div class="msg" id="msg-nos"></div>
+        <div id="nos" class="nodes"></div>
+    </section>
+</main>
+
+<!-- RF07 -->
+<footer class="requests">
+    <div class="requests-head">
+        <h3>Últimas requisições</h3>
+        <span class="hint">O HAProxy distribui as requisições entre as instâncias em rodízio (Round Robin)</span>
+    </div>
+    <ol id="request-log"></ol>
+</footer>
+
+<script src="app.js"></script>
 </body>
 </html>
