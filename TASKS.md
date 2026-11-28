@@ -106,10 +106,10 @@ O navegador acessa somente o HAProxy (mesma origem para página e API, sem neces
 ## Task 14 — Docker Compose final — RD07
 - [x] Ajustar dependências, healthchecks e políticas de restart.
 - [x] Confirmar volumes nomeados independentes por nó.
-- [ ] Validar `docker compose up --build` do zero.
+- [x] Validar `docker compose up --build` do zero.
 
 ## Task 15 — Roteiro e scripts dos cenários de teste — seção 9
-- [ ] Script/roteiro para T01–T10 (`scripts/`), incluindo:
+- [x] Script/roteiro para T01–T10 (`scripts/`), incluindo:
   - T03: laço de `curl` mostrando alternância WEB-01/WEB-02.
   - T05/T06/T10: `docker compose stop blockchainN`.
   - T07: parar réplica, escrever, religar e comparar alturas.
