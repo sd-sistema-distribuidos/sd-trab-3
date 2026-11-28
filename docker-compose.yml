@@ -1,0 +1,172 @@
+# Cluster de alta disponibilidade com armazenamento em blockchain.
+#
+#   docker compose up --build -d       sobe tudo
+#   http://localhost:8080              interface (via HAProxy)
+#   http://localhost:8404/stats        estatísticas do HAProxy
+#
+# Política de reinício "unless-stopped": um contêiner que falha é reiniciado
+# automaticamente, mas um "docker compose stop <serviço>" (usado nos cenários
+# de teste) é respeitado até o próximo "start"/"up".
+
+name: cluster-blockchain
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 5s
+  timeout: 3s
+  retries: 3
+  start_period: 40s
+  start_interval: 2s
+
+x-node-common: &node-common
+  build:
+    context: .
+    dockerfile: blockchain-node/Dockerfile
+  image: cluster-blockchain/blockchain-node
+  restart: unless-stopped
+  networks:
+    - cluster
+  healthcheck:
+    test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+    <<: *healthcheck-timing
+
+x-node-env: &node-env
+  COORDINATOR_URL: http://blockchain1:8081
+  DATA_DIR: /data
+  HTTP_TIMEOUT_MS: 2000
+  SYNC_INTERVAL_MS: 10000
+
+x-web-common: &web-common
+  build:
+    context: .
+    dockerfile: web-app/Dockerfile
+  image: cluster-blockchain/web-app
+  restart: unless-stopped
+  networks:
+    - cluster
+  # Só ordem de inicialização: a aplicação web sobe mesmo com nós fora do ar
+  # (as leituras fazem failover e as escritas ficam bloqueadas).
+  depends_on:
+    blockchain1:
+      condition: service_started
+    blockchain2:
+      condition: service_started
+    blockchain3:
+      condition: service_started
+  healthcheck:
+    test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+    <<: *healthcheck-timing
+
+x-web-env: &web-env
+  COORDINATOR_URL: http://blockchain1:8081
+  BLOCKCHAIN_NODES: http://blockchain1:8081,http://blockchain2:8081,http://blockchain3:8081
+  HTTP_TIMEOUT_MS: 2000
+
+services:
+  # ------------------------------------------------------------ blockchain
+  # Cada nó tem o próprio volume nomeado: as cópias da cadeia são independentes
+  # e sobrevivem a "docker compose down" (só "down -v" as apaga).
+
+  blockchain1:
+    <<: *node-common
+    container_name: blockchain1
+    hostname: blockchain1
+    environment:
+      <<: *node-env
+      NODE_ID: blockchain1
+      NODE_ROLE: COORDINATOR
+      PEERS: http://blockchain2:8081,http://blockchain3:8081
+    volumes:
+      - blockchain1-data:/data
+
+  blockchain2:
+    <<: *node-common
+    container_name: blockchain2
+    hostname: blockchain2
+    environment:
+      <<: *node-env
+      NODE_ID: blockchain2
+      NODE_ROLE: REPLICA
+      PEERS: http://blockchain1:8081,http://blockchain3:8081
+    volumes:
+      - blockchain2-data:/data
+
+  blockchain3:
+    <<: *node-common
+    container_name: blockchain3
+    hostname: blockchain3
+    environment:
+      <<: *node-env
+      NODE_ID: blockchain3
+      NODE_ROLE: REPLICA
+      PEERS: http://blockchain1:8081,http://blockchain2:8081
+    volumes:
+      - blockchain3-data:/data
+
+  # ------------------------------------------------------------ aplicação web
+
+  web1:
+    <<: *web-common
+    container_name: web1
+    hostname: web1
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-01
+
+  web2:
+    <<: *web-common
+    container_name: web2
+    hostname: web2
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-02
+
+  # ------------------------------------------------------------ interface
+
+  frontend:
+    build:
+      context: ./frontend
+    image: cluster-blockchain/frontend
+    container_name: frontend
+    restart: unless-stopped
+    networks:
+      - cluster
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      <<: *healthcheck-timing
+      start_period: 10s
+
+  # ------------------------------------------------------------ balanceador
+
+  haproxy:
+    image: haproxy:2.9
+    container_name: haproxy
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+      - "8404:8404"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      - cluster
+    # O HAProxy tolera instâncias fora do ar (health check + DNS do Docker),
+    # então basta esperar os contêineres terem sido criados.
+    depends_on:
+      web1:
+        condition: service_started
+      web2:
+        condition: service_started
+      frontend:
+        condition: service_started
+
+networks:
+  cluster:
+    name: cluster-blockchain
+    driver: bridge
+
+volumes:
+  blockchain1-data:
+    name: cluster-blockchain_blockchain1-data
+  blockchain2-data:
+    name: cluster-blockchain_blockchain2-data
+  blockchain3-data:
+    name: cluster-blockchain_blockchain3-data
