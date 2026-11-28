@@ -117,4 +117,4 @@ O navegador acessa somente o HAProxy (mesma origem para página e API, sem neces
   - T09: `docker compose down` + `up` e conferir dados.
 
 ## Task 16 — Documentação
-- [ ] `README.md` com arquitetura, como executar, endpoints e roteiro da apresentação.
+- [x] `README.md` com arquitetura, como executar, endpoints e roteiro da apresentação.
