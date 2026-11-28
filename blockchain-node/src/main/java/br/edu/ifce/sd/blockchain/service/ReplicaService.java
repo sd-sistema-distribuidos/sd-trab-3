@@ -75,7 +75,12 @@ public class ReplicaService {
 
     /**
      * Baixa a cadeia completa do coordenador e substitui a local se a recebida for
-     * válida e diferente (RD06).
+     * válida e diferente (RD06). Se o coordenador estiver indisponível ou enviar uma
+     * cadeia inválida, a cópia local é mantida.
+     *
+     * <p>"Diferente" (e não apenas "maior") porque o coordenador é a autoridade: uma
+     * réplica pode ter gravado um bloco que o coordenador acabou descartando por falta
+     * de maioria, e essa cópia precisa ser corrigida mesmo sendo mais longa.
      */
     public synchronized SyncResult syncFromCoordinator() {
         return doSync();

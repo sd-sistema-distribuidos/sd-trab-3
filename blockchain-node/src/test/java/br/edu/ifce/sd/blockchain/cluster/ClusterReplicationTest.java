@@ -6,6 +6,7 @@ import br.edu.ifce.sd.blockchain.BlockchainNodeApplication;
 import br.edu.ifce.sd.blockchain.model.BlockData;
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
-/** Sobe coordenador + 2 réplicas reais (HTTP em portas locais) e testa RD04/RD05. */
+/** Sobe coordenador + 2 réplicas reais (HTTP em portas locais) e testa RD04/RD05/RD06. */
 class ClusterReplicationTest {
 
     @TempDir
@@ -93,26 +94,53 @@ class ClusterReplicationTest {
     }
 
     @Test
-    void replicaQueVoltaAtrasadaSincronizaNaProximaEscrita() {
+    void replicaQueVoltaSincronizaNaInicializacao() {
         stop(2);
         write(0, "IMV-1");
         write(0, "IMV-2");
+
         start(2);
+
+        assertThat(chain(2)).isEqualTo(chain(0)).hasSize(3);
+        assertThat(write(0, "IMV-3").getBody()).containsEntry("confirmations", 3);
+        assertThat(chain(2)).isEqualTo(chain(0)).hasSize(4);
+    }
+
+    @Test
+    void replicaSincronizaPeriodicamenteQuandoCoordenadorVolta() throws InterruptedException {
+        stop(2);
+        write(0, "IMV-1");
+        write(0, "IMV-2");
+        stop(0);
+
+        start(2, "--node.sync-interval-ms=200");
         assertThat(chain(2)).hasSize(1);
 
-        ResponseEntity<Map<String, Object>> r = write(0, "IMV-3");
+        start(0);
+        awaitChainSize(2, 3);
+        assertThat(chain(2)).isEqualTo(chain(0));
+    }
 
-        assertThat(r.getBody()).containsEntry("confirmations", 3);
-        assertThat(chain(2)).isEqualTo(chain(0)).hasSize(4);
+    @Test
+    void replicaComArquivoAdulteradoEhReparadaPelaSincronizacao() throws Exception {
+        write(0, "IMV-1");
+        stop(2);
+        Path file = tmp.resolve("blockchain3").resolve("chain.json");
+        Files.writeString(file, Files.readString(file).replace("\"Maria\"", "\"Fraudador\""));
+
+        start(2);
+
+        assertThat(status(2)).containsEntry("valid", true);
+        assertThat(chain(2)).isEqualTo(chain(0));
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private void start(int i) {
+    private void start(int i, String... extraArgs) {
         String id = "blockchain" + (i + 1);
         List<String> peers = java.util.stream.IntStream.range(0, 3).filter(j -> j != i)
                 .mapToObj(this::url).toList();
-        nodes[i] = new SpringApplicationBuilder(BlockchainNodeApplication.class).run(
+        List<String> args = new java.util.ArrayList<>(List.of(
                 "--server.port=" + ports[i],
                 "--node.id=" + id,
                 "--node.role=" + (i == 0 ? "COORDINATOR" : "REPLICA"),
@@ -120,7 +148,9 @@ class ClusterReplicationTest {
                 "--node.peers=" + String.join(",", peers),
                 "--node.data-dir=" + tmp.resolve(id),
                 "--node.http-timeout-ms=1000",
-                "--spring.main.banner-mode=off");
+                "--spring.main.banner-mode=off"));
+        args.addAll(List.of(extraArgs));
+        nodes[i] = new SpringApplicationBuilder(BlockchainNodeApplication.class).run(args.toArray(String[]::new));
     }
 
     private void stop(int i) {
@@ -147,6 +177,14 @@ class ClusterReplicationTest {
 
     private Map<String, Object> status(int node) {
         return http.get().uri(url(node) + "/api/status").retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    private void awaitChainSize(int node, int size) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (chain(node).size() != size && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100);
+        }
+        assertThat(chain(node)).hasSize(size);
     }
 
     private static int freePort() throws IOException {
