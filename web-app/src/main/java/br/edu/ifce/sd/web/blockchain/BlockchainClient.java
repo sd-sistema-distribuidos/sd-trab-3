@@ -26,7 +26,8 @@ import org.springframework.web.client.RestClientException;
  *   <li><b>Leituras</b>: tenta o coordenador e, em falha (timeout, conexão recusada, 5xx),
  *       as réplicas na ordem de {@code BLOCKCHAIN_NODES}; usa a primeira resposta.</li>
  *   <li><b>Escritas</b>: sempre no coordenador; 503 ou coordenador fora do ar viram
- *       {@link WriteBlockedException}.</li>
+ *       {@link WriteBlockedException}. Usam tempo de espera maior que o das leituras,
+ *       para cobrir a espera do coordenador pelas réplicas.</li>
  * </ul>
  *
  * <p>Não guarda nada localmente (RD08): toda chamada vai aos nós.
@@ -39,6 +40,8 @@ public class BlockchainClient {
     };
 
     private final RestClient restClient;
+    /** Cliente das escritas, com tempo de leitura maior (ver {@link #writeTimeout(int)}). */
+    private final RestClient writeClient;
     private final ObjectMapper objectMapper;
     private final String coordinatorUrl;
     private final List<String> readOrder;
@@ -49,9 +52,10 @@ public class BlockchainClient {
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(timeout)
                 .build();
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(timeout);
-        this.restClient = builder.requestFactory(requestFactory).build();
+        this.restClient = builder.clone().requestFactory(requestFactory(httpClient, timeout)).build();
+        this.writeClient = builder.clone()
+                .requestFactory(requestFactory(httpClient, writeTimeout(properties.httpTimeoutMs())))
+                .build();
         this.objectMapper = objectMapper;
         this.coordinatorUrl = stripSlash(properties.coordinatorUrl());
 
@@ -110,7 +114,7 @@ public class BlockchainClient {
     /** Envia um novo bloco ao coordenador. */
     public WriteResult write(BlockData data) {
         try {
-            return restClient.post().uri(coordinatorUrl + "/api/blocks").body(data).retrieve().body(WriteResult.class);
+            return writeClient.post().uri(coordinatorUrl + "/api/blocks").body(data).retrieve().body(WriteResult.class);
         } catch (HttpStatusCodeException e) {
             String message = errorMessage(e);
             if (e.getStatusCode().value() == 503) {
@@ -125,6 +129,21 @@ public class BlockchainClient {
             log.warn("Coordenador {} indisponível para escrita: {}", coordinatorUrl, e.getMessage());
             throw new WriteBlockedException("Escrita bloqueada: coordenador indisponível");
         }
+    }
+
+    /**
+     * Tempo máximo de espera por uma escrita. O coordenador aguarda as réplicas por até
+     * {@code 2 × timeout + 500 ms} antes de decidir; se a aplicação web desistisse antes,
+     * mostraria "escrita bloqueada" para um bloco que o coordenador acabou confirmando.
+     */
+    static Duration writeTimeout(int httpTimeoutMs) {
+        return Duration.ofMillis(3L * httpTimeoutMs + 1000);
+    }
+
+    private static JdkClientHttpRequestFactory requestFactory(HttpClient httpClient, Duration readTimeout) {
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(readTimeout);
+        return factory;
     }
 
     /** Extrai {@code error} do corpo JSON do nó, se houver. */

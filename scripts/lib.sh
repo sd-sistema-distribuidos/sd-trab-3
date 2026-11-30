@@ -160,6 +160,21 @@ nos_sincronizados() {
     nos | awk '$2!="sim"{fora=1} {k[$3" "$4]=1} END{n=0; for(i in k)n++; exit (fora || NR!=3 || n!=1)}'
 }
 
+# Contêineres com health check "healthy" no Docker (a JVM terminou de subir).
+#   saudaveis blockchain2 blockchain3
+saudaveis() {
+    local s
+    for s in "$@"; do
+        [[ "$(docker compose ps --format '{{.Health}}' "$s" 2>/dev/null)" == "healthy" ]] || return 1
+    done
+}
+
+# Sincronizados em duas leituras seguidas: evita aceitar um instante em que um nó
+# recém-iniciado respondeu, mas ainda oscila entre disponível e indisponível.
+nos_estaveis() {
+    nos_sincronizados && sleep 3 && nos_sincronizados
+}
+
 # aguarda "descrição" <condição...>  (repete a condição até TIMEOUT segundos)
 aguarda() {
     local desc=$1 inicio=$SECONDS; shift
@@ -195,7 +210,8 @@ garante_cluster_completo() {
     if (( ${#parados[@]} > 0 )); then
         passo "Preparação: religando serviços parados (${parados[*]})"
         executa docker compose start "${parados[@]}"
-        aguarda "nós sincronizados" nos_sincronizados
+        aguarda "contêineres saudáveis" saudaveis "${parados[@]}"
+        aguarda "nós sincronizados e estáveis" nos_estaveis
         aguarda "WEB-01 e WEB-02 atendendo" web_alternando
     fi
 }

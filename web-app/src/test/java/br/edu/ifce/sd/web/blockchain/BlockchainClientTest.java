@@ -138,6 +138,25 @@ class BlockchainClientTest {
     }
 
     @Test
+    void escritaEsperaOCoordenadorAlemDoTimeoutDeLeitura() {
+        // O coordenador pode levar ~2 × timeout esperando uma réplica fora do ar e,
+        // ainda assim, confirmar o bloco: a aplicação web não pode desistir antes.
+        coordinator.blocksResponse = new FakeNode.Response(201,
+                "{\"block\":" + BLOCK1_JSON + ",\"confirmations\":2,\"confirmedBy\":[\"blockchain2\"]}", 700);
+
+        WriteResult r = client().write(DATA);
+
+        assertThat(r.confirmations()).isEqualTo(2);
+    }
+
+    @Test
+    void timeoutDeEscritaCobreAEsperaDoCoordenador() {
+        int timeout = 2000;
+        long esperaMaximaDoCoordenador = 2L * timeout + 500;
+        assertThat(BlockchainClient.writeTimeout(timeout).toMillis()).isGreaterThan(esperaMaximaDoCoordenador);
+    }
+
+    @Test
     void respostas503ViramEscritaBloqueada() {
         coordinator.blocksResponse = new FakeNode.Response(503,
                 "{\"error\":\"Escrita bloqueada: nenhuma réplica confirmou o bloco\"}", 0);

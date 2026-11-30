@@ -32,7 +32,10 @@ pausa
 
 passo "Religando as réplicas"
 executa docker compose start blockchain2 blockchain3
-aguarda "nós sincronizados" nos_sincronizados
+# Espera as réplicas terminarem de subir (health check) e a sincronização se
+# manter estável, para o cenário seguinte começar com o cluster completo.
+aguarda "réplicas saudáveis" saudaveis blockchain2 blockchain3
+aguarda "nós sincronizados e estáveis" nos_estaveis
 mostra_nos
 
 resultado T06
